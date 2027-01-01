@@ -10,3 +10,5 @@ data
 staticfiles
 .pytest_cache
 
+
+photographs/

@@ -34,6 +34,82 @@ In Django Admin, open **Diptychs**, create a record, enter a Latin URL slug,
 paste your Markdown poem, add one or more documentary excerpts (with URLs),
 and select **Is published**. The title page and diptych page update when saved.
 
+### Documentary photographs
+
+In Django Admin, edit a diptych and open the **Photograph** section. Upload a
+JPEG, PNG or WebP file (up to 50 MiB and 40 megapixels), and enter the caption,
+photographer, source, source URL, license, license URL and alternative text as
+available. A diptych can have zero or one photograph. After saving, the
+**View preview** link opens an admin-only WebP copy.
+
+The original is stored byte-for-byte. Two WebP versions have maximum sides of
+800 and 1600 pixels, respect the original orientation and are never upscaled.
+The original and copies live under `/data/photographs/` in Docker Compose
+(`originals/`, `previews/`, and `large/`). Non-Compose installations can set
+`DJANGO_PHOTOGRAPH_ROOT`; the default is `photographs/` in the project directory.
+
+#### Bulk import the eight project photographs
+
+Place the eight original JPEGs and `demontazh_fotografii.docx` together in
+one directory. The importer reads the captions, credits and hyperlink
+relationships from the DOCX and matches the filenames to the eight existing
+diptych slugs. It keeps editorial comments after the caption and generates
+the WebP copies exactly as for a manual upload. No external files are fetched.
+
+With the existing Compose database and feature image:
+
+```bash
+PHOTO_DIR="$HOME/Downloads/Dismantling/photos_for_nerus_journal"
+docker compose run --rm --no-deps --volume "$PHOTO_DIR:/import/photos:ro" web \
+  python manage.py import_photographs /import/photos --dry-run
+docker compose run --rm --no-deps --volume "$PHOTO_DIR:/import/photos:ro" web \
+  python manage.py import_photographs /import/photos
+```
+
+Run the dry run first. The command needs the current database with all eight
+diptychs already present. It validates the pending imports before writing,
+creates new records as unpublished, skips existing photograph records without
+changing them, and leaves all local input files untouched. Re-running the
+command is safe. It never creates or modifies literary texts.
+
+Photographs default to unpublished. Review the attribution, license and preview
+in Django Admin before selecting **Is published**. A photograph appears only
+when both the photograph and its diptych are published.
+
+#### Individual photograph placement
+
+Edit each photograph in the diptych's admin form. Three fields control its
+desktop layout:
+
+- **Desktop placement**: below the poem (left column), below the document
+  (right column), or below both columns.
+- **Desktop horizontal position (%)**: 0 aligns with the left edge of the
+  selected area, 50 centers the figure, and 100 aligns with its right edge.
+  Leave blank for the default alignment (left within a column, centered
+  below both). The photo and caption move together.
+- **Desktop vertical gap (px)**: extra space below the selected text area
+  (0–400 pixels, default 44).
+
+Existing photographs keep the original under-poem placement by default.
+These controls are relative to the responsive grid, so text and images
+cannot overlap when the viewport changes. On small screens, the page uses
+a single column and normal spacing instead of the desktop coordinates.
+Photos anchored below the poem appear before the document; photos anchored
+below the document or both columns appear after the document.
+
+The page serves only the optimized WebP preview via a publication-checked
+Django view. There is no public media directory, and the original and large
+versions are not publicly accessible yet. Unpublishing a photograph or diptych
+hides the photograph and disables access to its preview URL.
+
+Replacing an image creates new files and keeps the previous files on disk so
+older database backups can still refer to them. Removing a photograph record
+also leaves its files in storage. Do not use Git to store photograph uploads.
+For now, include the entire photographs directory in filesystem backups alongside
+the database and archive-media. The existing archive ZIP download covers only
+document archives; it does not yet include photographs. A code deployment does
+not transfer locally uploaded photographs or editorial records to production.
+
 ### Export texts and back up the database and archives
 
 Log in to the Django Admin **homepage** as a superuser. The **Project exports**
@@ -50,7 +126,8 @@ section has three one-click downloads for the site:
   `archive-media/` folder so it can be restored beside `db.sqlite3`.
 
 All three downloads are restricted to superusers. They do not change site data.
-For a complete backup, retain **both** the SQLite and archive ZIP downloads.
+For a complete backup, retain the SQLite and archive ZIP downloads, and, if
+photographs are in use, the separately stored photographs directory.
 
 ### Preserving original source documents
 

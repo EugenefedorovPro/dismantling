@@ -3,7 +3,10 @@ import uuid
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
+
+from .photographs import load_photograph, photograph_storage, web_copy
 
 
 class Diptych(models.Model):
@@ -30,6 +33,126 @@ class Diptych(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Photograph(models.Model):
+    """One optional documentary photograph per diptych."""
+
+    class DesktopPlacement(models.TextChoices):
+        POEM = "poem", "Below poem (left column)"
+        DOCUMENT = "document", "Below document (right column)"
+        CENTER = "center", "Below both columns"
+
+    diptych = models.OneToOneField(
+        Diptych, related_name="photograph", on_delete=models.CASCADE
+    )
+    original = models.FileField(
+        storage=photograph_storage, upload_to="originals/", max_length=300,
+        help_text="JPEG, PNG or WebP. The uploaded file is retained unchanged.",
+    )
+    original_filename = models.CharField(max_length=255, editable=False)
+    preview = models.FileField(
+        storage=photograph_storage, upload_to="previews/", max_length=300,
+        blank=True, editable=False,
+    )
+    large = models.FileField(
+        storage=photograph_storage, upload_to="large/", max_length=300,
+        blank=True, editable=False,
+    )
+    width = models.PositiveIntegerField(default=0, editable=False)
+    height = models.PositiveIntegerField(default=0, editable=False)
+    caption = models.TextField(blank=True)
+    author = models.CharField(max_length=300, blank=True)
+    source = models.CharField(max_length=300, blank=True)
+    source_url = models.URLField(max_length=1000, blank=True)
+    license = models.CharField(max_length=100, blank=True)
+    license_url = models.URLField(max_length=1000, blank=True)
+    alt_text = models.CharField(max_length=500, blank=True)
+    is_published = models.BooleanField(
+        default=False,
+        help_text="Mark ready for publication after checking the attribution and license.",
+    )
+
+    desktop_placement = models.CharField(
+        max_length=8, choices=DesktopPlacement, default=DesktopPlacement.POEM,
+        help_text="Choose the text area to anchor the photograph below on desktop.",
+    )
+    desktop_x = models.PositiveSmallIntegerField(
+        "Desktop horizontal position (%)", null=True, blank=True,
+        validators=[MaxValueValidator(100)],
+        help_text="0 = left, 50 = center, 100 = right within the chosen area. "
+                  "Leave blank for left alignment in a column or centered below both.",
+    )
+    desktop_y = models.PositiveSmallIntegerField(
+        "Desktop vertical gap (px)", default=44,
+        validators=[MaxValueValidator(400)],
+        help_text="Space after the chosen text area (0–400 px). "
+                  "Mobile uses normal spacing instead.",
+    )
+
+    @property
+    def desktop_horizontal_position(self):
+        if self.desktop_x is not None:
+            return self.desktop_x
+        return 50 if self.desktop_placement == self.DesktopPlacement.CENTER else 0
+
+    @property
+    def desktop_width_limit(self):
+        """Keep image and caption together within the desktop image size limits."""
+        if not self.width or not self.height:
+            return 400
+        return min(self.width, 400, max(1, 480 * self.width // self.height))
+
+    def __str__(self):
+        return f"Photograph: {self.diptych}"
+
+    def clean(self):
+        super().clean()
+        if self.original and not self.original._committed:
+            try:
+                with load_photograph(self.original):
+                    pass
+            except ValidationError as exc:
+                raise ValidationError({"original": exc.messages}) from exc
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        if not self.original or self.original._committed:
+            return super().save(*args, **kwargs)
+
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            if "original" not in update_fields:
+                raise ValueError("Include original in update_fields when replacing a photograph.")
+            kwargs["update_fields"] = set(update_fields) | {
+                "original_filename", "preview", "large", "width", "height",
+            }
+
+        # Make both derivatives before writing anything. A replacement uses
+        # new names, so a failed edit cannot overwrite the previous files.
+        upload = self.original.file
+        self.original_filename = Path(self.original.name).name
+        extension = Path(self.original_filename).suffix.lower()
+        stem = uuid.uuid4().hex
+        with load_photograph(self.original) as image:
+            self.width, self.height = image.size
+            preview = web_copy(image, 800)
+            large = web_copy(image, 1600)
+
+        written = []
+        try:
+            for field, name, content in (
+                (self.original, stem + extension, upload),
+                (self.preview, stem + ".webp", preview),
+                (self.large, stem + ".webp", large),
+            ):
+                field.save(name, content, save=False)
+                written.append((field.storage, field.name))
+            return super().save(*args, **kwargs)
+        except Exception:
+            for storage, name in written:
+                storage.delete(name)
+            raise
 
 
 class DocumentExcerpt(models.Model):

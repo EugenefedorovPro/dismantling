@@ -15,6 +15,7 @@ urlpatterns = [
         views.archive_download,
         name="archive-download",
     ),
+    path("diptych/<slug:slug>/photograph/", views.photograph_preview, name="photograph-preview"),
     path("diptych/<slug:slug>/", views.detail, name="diptych-detail"),
     path("<slug:slug>/", views.detail),
 ]
