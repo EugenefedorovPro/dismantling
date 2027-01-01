@@ -48,6 +48,30 @@ The original and copies live under `/data/photographs/` in Docker Compose
 (`originals/`, `previews/`, and `large/`). Non-Compose installations can set
 `DJANGO_PHOTOGRAPH_ROOT`; the default is `photographs/` in the project directory.
 
+#### Bulk import the eight project photographs
+
+Place the eight original JPEGs and `demontazh_fotografii.docx` together in
+one directory. The importer reads the captions, credits and hyperlink
+relationships from the DOCX and matches the filenames to the eight existing
+diptych slugs. It keeps editorial comments after the caption and generates
+the WebP copies exactly as for a manual upload. No external files are fetched.
+
+With the existing Compose database and feature image:
+
+```bash
+PHOTO_DIR="$HOME/Downloads/Dismantling/photos_for_nerus_journal"
+docker compose run --rm --no-deps --volume "$PHOTO_DIR:/import/photos:ro" web \
+  python manage.py import_photographs /import/photos --dry-run
+docker compose run --rm --no-deps --volume "$PHOTO_DIR:/import/photos:ro" web \
+  python manage.py import_photographs /import/photos
+```
+
+Run the dry run first. The command needs the current database with all eight
+diptychs already present. It validates the pending imports before writing,
+creates new records as unpublished, skips existing photograph records without
+changing them, and leaves all local input files untouched. Re-running the
+command is safe. It never creates or modifies literary texts.
+
 Photographs default to unpublished. This stage does not render them on the
 public site, even when **Is published** is selected. A future stage will add the
 public layout and authorized image delivery. There is no public media route
