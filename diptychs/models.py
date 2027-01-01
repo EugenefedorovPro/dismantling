@@ -3,6 +3,7 @@ import uuid
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
 
 from .photographs import load_photograph, photograph_storage, web_copy
@@ -37,6 +38,11 @@ class Diptych(models.Model):
 class Photograph(models.Model):
     """One optional documentary photograph per diptych."""
 
+    class DesktopPlacement(models.TextChoices):
+        POEM = "poem", "Below poem (left column)"
+        DOCUMENT = "document", "Below document (right column)"
+        CENTER = "center", "Below both columns"
+
     diptych = models.OneToOneField(
         Diptych, related_name="photograph", on_delete=models.CASCADE
     )
@@ -66,6 +72,36 @@ class Photograph(models.Model):
         default=False,
         help_text="Mark ready for publication after checking the attribution and license.",
     )
+
+    desktop_placement = models.CharField(
+        max_length=8, choices=DesktopPlacement, default=DesktopPlacement.POEM,
+        help_text="Choose the text area to anchor the photograph below on desktop.",
+    )
+    desktop_x = models.PositiveSmallIntegerField(
+        "Desktop horizontal position (%)", null=True, blank=True,
+        validators=[MaxValueValidator(100)],
+        help_text="0 = left, 50 = center, 100 = right within the chosen area. "
+                  "Leave blank for left alignment in a column or centered below both.",
+    )
+    desktop_y = models.PositiveSmallIntegerField(
+        "Desktop vertical gap (px)", default=44,
+        validators=[MaxValueValidator(400)],
+        help_text="Space after the chosen text area (0–400 px). "
+                  "Mobile uses normal spacing instead.",
+    )
+
+    @property
+    def desktop_horizontal_position(self):
+        if self.desktop_x is not None:
+            return self.desktop_x
+        return 50 if self.desktop_placement == self.DesktopPlacement.CENTER else 0
+
+    @property
+    def desktop_width_limit(self):
+        """Keep image and caption together within the desktop image size limits."""
+        if not self.width or not self.height:
+            return 400
+        return min(self.width, 400, max(1, 480 * self.width // self.height))
 
     def __str__(self):
         return f"Photograph: {self.diptych}"

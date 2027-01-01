@@ -155,7 +155,7 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
 .diptych-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(2rem, 7vw, 7rem);
+  column-gap: clamp(2rem, 7vw, 7rem);
   align-items: start;
 }
 
@@ -166,6 +166,7 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
 .markdown-body img { max-inline-size: 100%; height: auto; }
 .markdown-body pre { overflow-x: auto; }
 .poem-body { line-height: 1.75; }
+.documents { display: flow-root; }
 .document + .document { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--rule); }
 .text-date, .document-source { margin-top: 2rem; color: var(--muted); font-size: .8rem; }
 .document-source a { color: inherit; overflow-wrap: anywhere; }
@@ -183,15 +184,16 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
 .empty-document { color: var(--muted); }
 
 .diptych-photograph {
-  width: min(100%, 25rem);
-  margin: 2.75rem 0 0;
+  /* X is a fraction of the free space, not a fixed viewport coordinate. */
+  width: min(100%, var(--photo-width));
+  margin: var(--photo-gap) 0 0;
+  margin-inline-start: max(0px, calc((100% - var(--photo-width)) * var(--photo-x) / 100));
 }
+.diptych-photograph--center { grid-column: 1 / -1; }
 .diptych-photograph img {
   display: block;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
   height: auto;
-  max-height: 30rem;
 }
 .photograph-caption {
   margin-top: .7rem;
@@ -248,8 +250,8 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
   }
   .diptych-grid { grid-template-columns: minmax(0, 1fr); gap: 3rem; }
   .documents { border-top: 1px solid var(--rule); padding-top: 2.5rem; }
-  .diptych-photograph { width: 100%; }
-  .diptych-photograph img { width: 100%; max-height: none; }
+  .diptych-photograph { width: 100%; margin: 2.75rem 0 0; }
+  .diptych-photograph--center { margin-top: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

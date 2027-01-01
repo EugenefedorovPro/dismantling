@@ -47,6 +47,7 @@ class PhotographInline(admin.StackedInline):
     fields = (
         "original", "stored_image", "caption", "author", "source", "source_url",
         "license", "license_url", "alt_text", "is_published",
+        "desktop_placement", "desktop_x", "desktop_y",
     )
     readonly_fields = ("stored_image",)
     formfield_overrides = {

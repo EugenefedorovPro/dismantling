@@ -14,39 +14,47 @@
         <div class="markdown-body poem-body">{{ diptych.poem_markdown|render_markdown }}</div>
         {% if diptych.poem_date %}<p class="text-date">{{ diptych.poem_date|date:'d.m.Y' }}</p>{% endif %}
       </article>
-      {% if photograph %}
+      {% if photograph and photograph.desktop_placement == 'poem' %}
         {% include 'diptychs/_photograph.html' %}
       {% endif %}
     </div>
 
-    <section class="documents" aria-label="Документы">
-      {% for excerpt in diptych.excerpts.all %}
-        <article class="document" lang="{{ excerpt.language }}">
-          <div class="markdown-body document-body">{{ excerpt.quote_markdown|render_markdown }}</div>
-          <div class="document-source">
-            <a href="{{ excerpt.source_url }}" target="_blank" rel="noopener noreferrer">{{ excerpt.source_title }}</a>
-            {% if excerpt.document_date %}<span>· {{ excerpt.document_date|date:'d.m.Y' }}</span>{% endif %}
-          </div>
-          {% if excerpt.archive_source and excerpt.archive_source.is_public %}
-            {% with archived=excerpt.archive_source %}
-              {% with first_capture=archived.captures.first %}
-                {% if first_capture %}
-                  <nav class="document-archive-links" aria-label="Архив документа">
-                    <a href="{{ excerpt.source_url }}" target="_blank" rel="noopener noreferrer">Источник</a>
-                    <span aria-hidden="true">·</span>
-                    <a href="{% url 'archive-detail' archived.slug %}">Архивная копия</a>
-                    <span aria-hidden="true">·</span>
-                    <a href="{% url 'archive-download' archived.slug first_capture.pk %}">Скачать документ</a>
-                  </nav>
-                {% endif %}
+    <div class="document-column">
+      <section class="documents" aria-label="Документы">
+        {% for excerpt in diptych.excerpts.all %}
+          <article class="document" lang="{{ excerpt.language }}">
+            <div class="markdown-body document-body">{{ excerpt.quote_markdown|render_markdown }}</div>
+            <div class="document-source">
+              <a href="{{ excerpt.source_url }}" target="_blank" rel="noopener noreferrer">{{ excerpt.source_title }}</a>
+              {% if excerpt.document_date %}<span>· {{ excerpt.document_date|date:'d.m.Y' }}</span>{% endif %}
+            </div>
+            {% if excerpt.archive_source and excerpt.archive_source.is_public %}
+              {% with archived=excerpt.archive_source %}
+                {% with first_capture=archived.captures.first %}
+                  {% if first_capture %}
+                    <nav class="document-archive-links" aria-label="Архив документа">
+                      <a href="{{ excerpt.source_url }}" target="_blank" rel="noopener noreferrer">Источник</a>
+                      <span aria-hidden="true">·</span>
+                      <a href="{% url 'archive-detail' archived.slug %}">Архивная копия</a>
+                      <span aria-hidden="true">·</span>
+                      <a href="{% url 'archive-download' archived.slug first_capture.pk %}">Скачать документ</a>
+                    </nav>
+                  {% endif %}
+                {% endwith %}
               {% endwith %}
-            {% endwith %}
-          {% endif %}
-        </article>
-      {% empty %}
-        <p class="empty-document">Документы пока не добавлены.</p>
-      {% endfor %}
-    </section>
+            {% endif %}
+          </article>
+        {% empty %}
+          <p class="empty-document">Документы пока не добавлены.</p>
+        {% endfor %}
+      </section>
+      {% if photograph and photograph.desktop_placement == 'document' %}
+        {% include 'diptychs/_photograph.html' %}
+      {% endif %}
+    </div>
+    {% if photograph and photograph.desktop_placement == 'center' %}
+      {% include 'diptychs/_photograph.html' %}
+    {% endif %}
   </div>
 </main>
 {% endblock %}

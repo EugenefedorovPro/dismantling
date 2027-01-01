@@ -1,4 +1,5 @@
-<figure class="diptych-photograph">
+<figure class="diptych-photograph{% if photograph.desktop_placement == 'center' %} diptych-photograph--center{% endif %}"
+        style="--photo-width: {{ photograph.desktop_width_limit }}px; --photo-x: {{ photograph.desktop_horizontal_position }}; --photo-gap: {{ photograph.desktop_y }}px">
   <img src="{% url 'photograph-preview' diptych.slug %}"
        alt="{{ photograph.alt_text|default:photograph.caption|default:diptych.title }}"
        width="{{ photograph.width }}" height="{{ photograph.height }}"

@@ -151,6 +151,56 @@ class PhotographTests(TestCase):
         self.assertNotContains(self.client.get(reverse("index")), 'class="diptych-photograph"')
         self.assertContains(self.client.get("/pushkin/"), 'class="diptych-photograph"')
 
+    def test_desktop_placement_defaults(self):
+        photo = self.create_photograph()
+        self.assertEqual(photo.desktop_placement, Photograph.DesktopPlacement.POEM)
+        self.assertIsNone(photo.desktop_x)
+        self.assertEqual(photo.desktop_horizontal_position, 0)
+        self.assertEqual(photo.desktop_y, 44)
+        self.assertEqual(photo.desktop_width_limit, 400)
+        photo.desktop_placement = Photograph.DesktopPlacement.CENTER
+        self.assertEqual(photo.desktop_horizontal_position, 50)
+        photo.desktop_x = 0
+        self.assertEqual(photo.desktop_horizontal_position, 0)
+        photo.desktop_x = 100
+        self.assertEqual(photo.desktop_horizontal_position, 100)
+        photo.width, photo.height = 300, 600
+        self.assertEqual(photo.desktop_width_limit, 240)
+
+    def test_invalid_desktop_placement_and_coordinates(self):
+        photo = self.create_photograph()
+        for field, value in (("desktop_placement", "absolute"), ("desktop_x", -1),
+                             ("desktop_x", 101), ("desktop_y", -1), ("desktop_y", 401)):
+            with self.subTest(field=field, value=value):
+                photo.refresh_from_db()
+                setattr(photo, field, value)
+                with self.assertRaises(ValidationError) as error:
+                    photo.save()
+                self.assertIn(field, error.exception.message_dict)
+
+    def test_placement_below_document_or_both_columns(self):
+        photo = self.create_photograph(is_published=True)
+        url = reverse("diptych-detail", args=[self.diptych.slug])
+        photo.desktop_placement = Photograph.DesktopPlacement.DOCUMENT
+        photo.desktop_x = 75
+        photo.desktop_y = 120
+        photo.save()
+        response = self.client.get(url)
+        html = response.content.decode()
+        self.assertContains(response, '<figure class="diptych-photograph"', count=1)
+        self.assertLess(html.index('</section>'), html.index('<figure class="diptych-photograph"'))
+        self.assertContains(response, '--photo-width: 400px; --photo-x: 75; --photo-gap: 120px')
+
+        photo.desktop_placement = Photograph.DesktopPlacement.CENTER
+        photo.desktop_x = None
+        photo.save()
+        response = self.client.get(url)
+        html = response.content.decode()
+        self.assertContains(response, '<figure class="diptych-photograph diptych-photograph--center"', count=1)
+        self.assertEqual(html.count('<figure'), 1)
+        self.assertLess(html.index('</section>'), html.index('<figure'))
+        self.assertContains(response, '--photo-width: 400px; --photo-x: 50; --photo-gap: 120px')
+
     def test_public_preview_serves_only_webp(self):
         photo = self.create_photograph(is_published=True)
         url = reverse("photograph-preview", args=[self.diptych.slug])
@@ -217,6 +267,9 @@ class PhotographTests(TestCase):
             "photograph-0-caption": "New photo",
             "photograph-0-source_url": "https://example.org/photo",
             "photograph-0-license": "CC BY 4.0",
+            "photograph-0-desktop_placement": "poem",
+            "photograph-0-desktop_x": "",
+            "photograph-0-desktop_y": 44,
             "excerpts-TOTAL_FORMS": 0, "excerpts-INITIAL_FORMS": 0,
             "excerpts-MIN_NUM_FORMS": 0, "excerpts-MAX_NUM_FORMS": 1000,
             "_save": "Save",
@@ -235,6 +288,9 @@ class PhotographTests(TestCase):
             "photograph-MIN_NUM_FORMS": 0, "photograph-MAX_NUM_FORMS": 1,
             "photograph-0-id": photo.pk, "photograph-0-diptych": self.diptych.pk,
             "photograph-0-caption": "Updated caption",
+            "photograph-0-desktop_placement": "document",
+            "photograph-0-desktop_x": 65,
+            "photograph-0-desktop_y": 120,
             "excerpts-TOTAL_FORMS": 0, "excerpts-INITIAL_FORMS": 0,
             "excerpts-MIN_NUM_FORMS": 0, "excerpts-MAX_NUM_FORMS": 1000,
             "_save": "Save",
@@ -242,6 +298,9 @@ class PhotographTests(TestCase):
         self.assertRedirects(response, reverse("admin:diptychs_diptych_changelist"))
         photo.refresh_from_db()
         self.assertEqual(photo.caption, "Updated caption")
+        self.assertEqual(photo.desktop_placement, Photograph.DesktopPlacement.DOCUMENT)
+        self.assertEqual(photo.desktop_x, 65)
+        self.assertEqual(photo.desktop_y, 120)
         self.assertTrue(Path(photo.original.path).is_file())
 
     def test_admin_preview_requires_permissions_and_serves_webp(self):

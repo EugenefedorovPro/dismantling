@@ -73,10 +73,29 @@ changing them, and leaves all local input files untouched. Re-running the
 command is safe. It never creates or modifies literary texts.
 
 Photographs default to unpublished. Review the attribution, license and preview
-in Django Admin before selecting **Is published**. A photograph appears below
-its poem and date only when both the photograph and its diptych are published.
-The desktop document column and the title page remain unchanged. On small
-screens the reading order is poem, photograph, document.
+in Django Admin before selecting **Is published**. A photograph appears only
+when both the photograph and its diptych are published.
+
+#### Individual photograph placement
+
+Edit each photograph in the diptych's admin form. Three fields control its
+desktop layout:
+
+- **Desktop placement**: below the poem (left column), below the document
+  (right column), or below both columns.
+- **Desktop horizontal position (%)**: 0 aligns with the left edge of the
+  selected area, 50 centers the figure, and 100 aligns with its right edge.
+  Leave blank for the default alignment (left within a column, centered
+  below both). The photo and caption move together.
+- **Desktop vertical gap (px)**: extra space below the selected text area
+  (0–400 pixels, default 44).
+
+Existing photographs keep the original under-poem placement by default.
+These controls are relative to the responsive grid, so text and images
+cannot overlap when the viewport changes. On small screens, the page uses
+a single column and normal spacing instead of the desktop coordinates.
+Photos anchored below the poem appear before the document; photos anchored
+below the document or both columns appear after the document.
 
 The page serves only the optimized WebP preview via a publication-checked
 Django view. There is no public media directory, and the original and large
