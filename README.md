@@ -34,6 +34,33 @@ In Django Admin, open **Diptychs**, create a record, enter a Latin URL slug,
 paste your Markdown poem, add one or more documentary excerpts (with URLs),
 and select **Is published**. The title page and diptych page update when saved.
 
+### Documentary photographs (stage 1)
+
+In Django Admin, edit a diptych and open the **Photograph** section. Upload a
+JPEG, PNG or WebP file (up to 50 MiB and 40 megapixels), and enter the caption,
+photographer, source, source URL, license, license URL and alternative text as
+available. A diptych can have zero or one photograph. After saving, the
+**View preview** link opens an admin-only WebP copy.
+
+The original is stored byte-for-byte. Two WebP versions have maximum sides of
+800 and 1600 pixels, respect the original orientation and are never upscaled.
+The original and copies live under `/data/photographs/` in Docker Compose
+(`originals/`, `previews/`, and `large/`). Non-Compose installations can set
+`DJANGO_PHOTOGRAPH_ROOT`; the default is `photographs/` in the project directory.
+
+Photographs default to unpublished. This stage does not render them on the
+public site, even when **Is published** is selected. A future stage will add the
+public layout and authorized image delivery. There is no public media route
+for these files.
+
+Replacing an image creates new files and keeps the previous files on disk so
+older database backups can still refer to them. Removing a photograph record
+also leaves its files in storage. Do not use Git to store photograph uploads.
+For now, include the entire photographs directory in filesystem backups alongside
+the database and archive-media. The existing archive ZIP download covers only
+document archives; it does not yet include photographs. A code deployment does
+not transfer locally uploaded photographs or editorial records to production.
+
 ### Export texts and back up the database and archives
 
 Log in to the Django Admin **homepage** as a superuser. The **Project exports**
@@ -50,7 +77,8 @@ section has three one-click downloads for the site:
   `archive-media/` folder so it can be restored beside `db.sqlite3`.
 
 All three downloads are restricted to superusers. They do not change site data.
-For a complete backup, retain **both** the SQLite and archive ZIP downloads.
+For a complete backup, retain the SQLite and archive ZIP downloads, and, if
+photographs are in use, the separately stored photographs directory.
 
 ### Preserving original source documents
 

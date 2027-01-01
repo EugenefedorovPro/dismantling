@@ -2,9 +2,12 @@ from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.http import FileResponse, HttpResponse
-from django.urls import path
+from django.http import FileResponse, Http404, HttpResponse
+from django.shortcuts import get_object_or_404
+from django.urls import path, reverse
 from django.utils import timezone
+from django.utils.html import format_html
+from django.views.decorators.http import require_GET
 
 from .exports import backup_archive_media, backup_sqlite_database, export_editorial_texts
 from .models import (
@@ -13,6 +16,7 @@ from .models import (
     AuthorBiography,
     Diptych,
     DocumentExcerpt,
+    Photograph,
     ProjectDescription,
 )
 
@@ -27,13 +31,46 @@ class DocumentExcerptInline(admin.StackedInline):
     }
 
 
+class PhotographForm(forms.ModelForm):
+    class Meta:
+        model = Photograph
+        fields = "__all__"
+        # There is no public media URL. Display an authorized preview separately.
+        widgets = {"original": forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"})}
+
+
+class PhotographInline(admin.StackedInline):
+    model = Photograph
+    form = PhotographForm
+    extra = 1
+    max_num = 1
+    fields = (
+        "original", "stored_image", "caption", "author", "source", "source_url",
+        "license", "license_url", "alt_text", "is_published",
+    )
+    readonly_fields = ("stored_image",)
+    formfield_overrides = {
+        models.TextField: {"widget": forms.Textarea(attrs={"rows": 3})}
+    }
+
+    @admin.display(description="Stored image")
+    def stored_image(self, obj):
+        if not obj or not obj.pk or not obj.preview:
+            return "No photograph uploaded."
+        url = reverse("admin:diptychs_diptych_photo_preview", args=[obj.pk])
+        return format_html(
+            '{} ({} × {} px) · <a href="{}" target="_blank" rel="noopener">View preview</a>',
+            obj.original_filename, obj.width, obj.height, url,
+        )
+
+
 @admin.register(Diptych)
 class DiptychAdmin(admin.ModelAdmin):
     list_display = ("title", "slug", "poem_date", "display_order", "is_published")
     list_editable = ("display_order", "is_published")
     list_filter = ("is_published",)
     search_fields = ("title", "slug", "poem_markdown")
-    inlines = [DocumentExcerptInline]
+    inlines = [PhotographInline, DocumentExcerptInline]
     fieldsets = [
         (None, {"fields": ("title", "slug", "poem_date", "poem_markdown")}),
         ("Publication", {"fields": ("display_order", "is_published")}),
@@ -41,6 +78,11 @@ class DiptychAdmin(admin.ModelAdmin):
 
     def get_urls(self):
         export_urls = [
+            path(
+                "photo-preview/<int:photo_id>/",
+                self.admin_site.admin_view(require_GET(self.photo_preview)),
+                name="diptychs_diptych_photo_preview",
+            ),
             path(
                 "export-texts/",
                 self.admin_site.admin_view(self.export_texts),
@@ -58,6 +100,26 @@ class DiptychAdmin(admin.ModelAdmin):
             ),
         ]
         return export_urls + super().get_urls()
+
+    def photo_preview(self, request, photo_id):
+        if not (
+            request.user.has_perm("diptychs.view_photograph")
+            or request.user.has_perm("diptychs.change_photograph")
+        ):
+            raise PermissionDenied
+        photograph = get_object_or_404(Photograph, pk=photo_id)
+        if not self.has_view_or_change_permission(request, photograph.diptych):
+            raise PermissionDenied
+        if not photograph.preview:
+            raise Http404("Photograph preview unavailable")
+        try:
+            opened = photograph.preview.open("rb")
+        except OSError:
+            raise Http404("Photograph preview unavailable") from None
+        response = FileResponse(opened, content_type="image/webp")
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
     @staticmethod
     def _require_superuser(request):

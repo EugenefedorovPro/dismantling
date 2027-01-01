@@ -12,6 +12,7 @@ services:
       DJANGO_TRUST_PROXY_SSL_HEADER: "${DJANGO_TRUST_PROXY_SSL_HEADER:-0}"
       DJANGO_DB_PATH: /data/db.sqlite3
       DJANGO_MEDIA_ROOT: /data/archive-media
+      DJANGO_PHOTOGRAPH_ROOT: /data/photographs
     volumes:
       - sqlite_data:/data
     command: >-
