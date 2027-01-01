@@ -1,3 +1,5 @@
+import sqlite3
+
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
@@ -9,7 +11,12 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django.views.decorators.http import require_GET
 
-from .exports import backup_archive_media, backup_sqlite_database, export_editorial_texts
+from .exports import (
+    backup_archive_media,
+    backup_complete_project,
+    backup_sqlite_database,
+    export_editorial_texts,
+)
 from .models import (
     ArchiveCapture,
     ArchiveSource,
@@ -80,6 +87,11 @@ class DiptychAdmin(admin.ModelAdmin):
     def get_urls(self):
         export_urls = [
             path(
+                "backup-project/",
+                self.admin_site.admin_view(require_GET(self.backup_project)),
+                name="diptychs_diptych_backup_project",
+            ),
+            path(
                 "photo-preview/<int:photo_id>/",
                 self.admin_site.admin_view(require_GET(self.photo_preview)),
                 name="diptychs_diptych_photo_preview",
@@ -146,6 +158,24 @@ class DiptychAdmin(admin.ModelAdmin):
         filename = f"dismantling-{timezone.localdate():%Y-%m-%d}.sqlite3"
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["Cache-Control"] = "no-store"
+        return response
+
+    def backup_project(self, request):
+        self._require_superuser(request)
+        try:
+            archive = backup_complete_project()
+        except (OSError, ValueError, sqlite3.Error) as error:
+            response = HttpResponse(
+                f"Complete backup failed: {error}",
+                status=409, content_type="text/plain; charset=utf-8",
+            )
+        else:
+            filename = f"dismantling-backup-{timezone.localdate():%Y-%m-%d}.zip"
+            response = FileResponse(
+                archive, as_attachment=True, filename=filename, content_type="application/zip"
+            )
+        response["Cache-Control"] = "no-store"
+        response["X-Content-Type-Options"] = "nosniff"
         return response
 
     def backup_archives(self, request):
