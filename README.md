@@ -105,15 +105,20 @@ hides the photograph and disables access to its preview URL.
 Replacing an image creates new files and keeps the previous files on disk so
 older database backups can still refer to them. Removing a photograph record
 also leaves its files in storage. Do not use Git to store photograph uploads.
-For now, include the entire photographs directory in filesystem backups alongside
-the database and archive-media. The existing archive ZIP download covers only
-document archives; it does not yet include photographs. A code deployment does
-not transfer locally uploaded photographs or editorial records to production.
+Use **Backup complete project (.zip)** in Django Admin to download the
+database, archived documents and the entire photographs directory together.
+The separate archive ZIP still covers document archives only. A code
+deployment does not transfer locally uploaded photographs or editorial
+records to production.
 
 ### Export texts and back up the database and archives
 
 Log in to the Django Admin **homepage** as a superuser. The **Project exports**
-section has three one-click downloads for the site:
+section has four one-click downloads for the site:
+
+- **Backup complete project (.zip)**: a full project-data backup containing
+  `db.sqlite3`, `archive-media/`, `photographs/` and `manifest.json`.
+  This is the recommended backup when photographs or archived documents are in use.
 
 - **Export all texts (.txt)**: a UTF-8 text file containing all poems (including
   unpublished drafts), document quotations and sources, author biographies,
@@ -125,9 +130,30 @@ section has three one-click downloads for the site:
   unpublished source copies, with a SHA-256 manifest. This ZIP uses an
   `archive-media/` folder so it can be restored beside `db.sqlite3`.
 
-All three downloads are restricted to superusers. They do not change site data.
-For a complete backup, retain the SQLite and archive ZIP downloads, and, if
-photographs are in use, the separately stored photographs directory.
+All four downloads are restricted to superusers. They do not change site data.
+
+The complete project ZIP uses SQLite's online backup API and checks database
+integrity and foreign keys. It checks media references against the included
+database snapshot, verifies stored document sizes and checksums, and refuses
+to complete if a referenced file is missing or a referenced photograph is
+empty. The original photographs and their WebP versions, including unpublished
+and unreferenced files, are preserved. The SHA-256 manifest records the size
+and digest of each archived file including the SQLite snapshot.
+
+The archive is built on temporary disk storage, so sufficient free temporary
+space is needed. The site can remain online. Normal editorial operations keep
+existing media files immutable; avoid manually changing or deleting media
+while a backup is being created. Media files added after the snapshot may
+also be included.
+
+This is a project-data backup, not a server or code backup: it does not include
+the deployment configuration, `.env`, or application code. Store it securely
+offline because the database contains user accounts, sessions, and unpublished
+material. For a filesystem restore, extract and verify the ZIP in a separate
+directory, stop the web application, retain a backup of existing data, and
+restore the three data components into the configured database and media
+locations before starting the app. Use the matching application revision
+(or a compatible newer revision with migrations).
 
 ### Preserving original source documents
 
@@ -145,8 +171,9 @@ Only public archives appear beneath the quoted documents as:
 
 Archive files are stored separately from SQLite, in `/data/archive-media` when
 using Docker Compose. The **Backup database (.sqlite3)** button does **not**
-contain archived PDF, HTML, or image files. Download **Backup archive files
-(.zip)** alongside it and keep both files off the server. The archive backup
+contain archived PDF, HTML, or image files. Download **Backup complete project
+(.zip)** or retain the separate SQLite and **Backup archive files (.zip)**
+downloads together with the photograph files. Keep backups off the server. The archive backup
 checks recorded file sizes and SHA-256 hashes before completing, and refuses
 to produce an incomplete backup if a database-referenced file is missing.
 
