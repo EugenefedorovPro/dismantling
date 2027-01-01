@@ -1,0 +1,28 @@
+<figure class="diptych-photograph">
+  <img src="{% url 'photograph-preview' diptych.slug %}"
+       alt="{{ photograph.alt_text|default:photograph.caption|default:diptych.title }}"
+       width="{{ photograph.width }}" height="{{ photograph.height }}"
+       loading="lazy" decoding="async">
+  {% if photograph.caption or photograph.author or photograph.source or photograph.source_url or photograph.license or photograph.license_url %}
+    <figcaption class="photograph-caption">
+      {% if photograph.caption %}<p class="photograph-caption-text">{{ photograph.caption }}</p>{% endif %}
+      {% if photograph.author or photograph.source or photograph.source_url or photograph.license or photograph.license_url %}
+        <p class="photograph-credit">
+          {% if photograph.author %}{{ photograph.author }}{% endif %}
+          {% if photograph.source or photograph.source_url %}
+            {% if photograph.author %}<span aria-hidden="true">·</span>{% endif %}
+            {% if photograph.source_url %}
+              <a href="{{ photograph.source_url }}" target="_blank" rel="noopener noreferrer">{{ photograph.source|default:"Источник" }}</a>
+            {% else %}{{ photograph.source }}{% endif %}
+          {% endif %}
+          {% if photograph.license or photograph.license_url %}
+            {% if photograph.author or photograph.source or photograph.source_url %}<span aria-hidden="true">·</span>{% endif %}
+            {% if photograph.license_url %}
+              <a href="{{ photograph.license_url }}" target="_blank" rel="noopener noreferrer">{{ photograph.license|default:"Лицензия" }}</a>
+            {% else %}{{ photograph.license }}{% endif %}
+          {% endif %}
+        </p>
+      {% endif %}
+    </figcaption>
+  {% endif %}
+</figure>

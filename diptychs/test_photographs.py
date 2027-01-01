@@ -121,13 +121,82 @@ class PhotographTests(TestCase):
             self.create_photograph()
         self.assertEqual(Photograph.objects.count(), 1)
 
-    def test_public_page_unchanged_and_files_are_private(self):
-        photo = self.create_photograph(caption="UNIQUE PHOTO CAPTION", is_published=True)
+    def test_unpublished_photograph_stays_private(self):
+        photo = self.create_photograph(caption="UNIQUE PHOTO CAPTION")
         detail = self.client.get(reverse("diptych-detail", args=[self.diptych.slug]))
         self.assertNotContains(detail, photo.caption)
-        self.assertEqual(self.client.get("/photographs/" + photo.original.name).status_code, 404)
-        with self.assertRaises(NotImplementedError):
-            _ = photo.original.url
+        self.assertNotContains(detail, 'class="diptych-photograph"')
+        self.assertEqual(self.client.get(reverse("photograph-preview", args=[self.diptych.slug])).status_code, 404)
+
+    def test_published_photograph_appears_between_poem_and_documents(self):
+        self.diptych.poem_date = "2026-10-30"
+        self.diptych.save()
+        photo = self.create_photograph(
+            caption="A caption with <script> & notes", author="Photographer",
+            source="Source organization", source_url="https://example.org/source",
+            license="CC BY 4.0", license_url="https://creativecommons.org/licenses/by/4.0/",
+            alt_text="View of the monument", is_published=True,
+        )
+        detail = self.client.get(reverse("diptych-detail", args=[self.diptych.slug]))
+        self.assertContains(detail, 'class="diptych-photograph"')
+        self.assertContains(detail, f'src="{reverse("photograph-preview", args=[self.diptych.slug])}"')
+        self.assertContains(detail, 'alt="View of the monument"')
+        self.assertContains(detail, "A caption with &lt;script&gt; &amp; notes")
+        self.assertContains(detail, photo.author)
+        self.assertContains(detail, 'href="https://example.org/source"')
+        self.assertContains(detail, 'href="https://creativecommons.org/licenses/by/4.0/"')
+        html = detail.content.decode()
+        self.assertLess(html.index('30.10.2026'), html.index('class="diptych-photograph"'))
+        self.assertLess(html.index('class="diptych-photograph"'), html.index('class="documents"'))
+        self.assertNotContains(self.client.get(reverse("index")), 'class="diptych-photograph"')
+        self.assertContains(self.client.get("/pushkin/"), 'class="diptych-photograph"')
+
+    def test_public_preview_serves_only_webp(self):
+        photo = self.create_photograph(is_published=True)
+        url = reverse("photograph-preview", args=[self.diptych.slug])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/webp")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(b"".join(response.streaming_content), Path(photo.preview.path).read_bytes())
+        self.assertEqual(self.client.head(url).status_code, 200)
+        self.assertEqual(self.client.post(url).status_code, 405)
+        for field in (photo.original, photo.large, photo.preview):
+            self.assertEqual(self.client.get("/photographs/" + field.name).status_code, 404)
+            with self.assertRaises(NotImplementedError):
+                _ = field.url
+
+    def test_public_preview_revoked_when_photo_unpublished(self):
+        photo = self.create_photograph(is_published=True)
+        url = reverse("photograph-preview", args=[self.diptych.slug])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        response.close()
+        photo.is_published = False
+        photo.save(update_fields=["is_published"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("diptych-detail", args=[self.diptych.slug])),
+                               'class="diptych-photograph"')
+
+    def test_unpublished_diptych_prevents_preview_access(self):
+        self.create_photograph(is_published=True)
+        self.diptych.is_published = False
+        self.diptych.save(update_fields=["is_published"])
+        self.assertEqual(self.client.get(reverse("photograph-preview", args=[self.diptych.slug])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("diptych-detail", args=[self.diptych.slug])).status_code, 404)
+
+    def test_missing_preview_hides_figure_and_returns_404(self):
+        photo = self.create_photograph(is_published=True)
+        Path(photo.preview.path).unlink()
+        self.assertEqual(self.client.get(reverse("photograph-preview", args=[self.diptych.slug])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("diptych-detail", args=[self.diptych.slug])),
+                               'class="diptych-photograph"')
+
+    def test_diptych_without_photograph(self):
+        self.assertNotContains(self.client.get(reverse("diptych-detail", args=[self.diptych.slug])),
+                               'class="diptych-photograph"')
+        self.assertEqual(self.client.get(reverse("photograph-preview", args=[self.diptych.slug])).status_code, 404)
 
     def admin_login(self):
         user = get_user_model().objects.create_superuser("admin", password="local-test")

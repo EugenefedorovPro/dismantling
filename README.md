@@ -34,7 +34,7 @@ In Django Admin, open **Diptychs**, create a record, enter a Latin URL slug,
 paste your Markdown poem, add one or more documentary excerpts (with URLs),
 and select **Is published**. The title page and diptych page update when saved.
 
-### Documentary photographs (stage 1)
+### Documentary photographs
 
 In Django Admin, edit a diptych and open the **Photograph** section. Upload a
 JPEG, PNG or WebP file (up to 50 MiB and 40 megapixels), and enter the caption,
@@ -72,10 +72,16 @@ creates new records as unpublished, skips existing photograph records without
 changing them, and leaves all local input files untouched. Re-running the
 command is safe. It never creates or modifies literary texts.
 
-Photographs default to unpublished. This stage does not render them on the
-public site, even when **Is published** is selected. A future stage will add the
-public layout and authorized image delivery. There is no public media route
-for these files.
+Photographs default to unpublished. Review the attribution, license and preview
+in Django Admin before selecting **Is published**. A photograph appears below
+its poem and date only when both the photograph and its diptych are published.
+The desktop document column and the title page remain unchanged. On small
+screens the reading order is poem, photograph, document.
+
+The page serves only the optimized WebP preview via a publication-checked
+Django view. There is no public media directory, and the original and large
+versions are not publicly accessible yet. Unpublishing a photograph or diptych
+hides the photograph and disables access to its preview URL.
 
 Replacing an image creates new files and keeps the previous files on disk so
 older database backups can still refer to them. Removing a photograph record

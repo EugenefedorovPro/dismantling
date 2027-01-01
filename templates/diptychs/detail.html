@@ -9,10 +9,15 @@
   </header>
 
   <div class="diptych-grid">
-    <article class="poem" aria-label="Стихотворение">
-      <div class="markdown-body poem-body">{{ diptych.poem_markdown|render_markdown }}</div>
-      {% if diptych.poem_date %}<p class="text-date">{{ diptych.poem_date|date:'d.m.Y' }}</p>{% endif %}
-    </article>
+    <div class="poem-column">
+      <article class="poem" aria-label="Стихотворение">
+        <div class="markdown-body poem-body">{{ diptych.poem_markdown|render_markdown }}</div>
+        {% if diptych.poem_date %}<p class="text-date">{{ diptych.poem_date|date:'d.m.Y' }}</p>{% endif %}
+      </article>
+      {% if photograph %}
+        {% include 'diptychs/_photograph.html' %}
+      {% endif %}
+    </div>
 
     <section class="documents" aria-label="Документы">
       {% for excerpt in diptych.excerpts.all %}

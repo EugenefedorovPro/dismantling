@@ -2,9 +2,9 @@ from pathlib import Path
 
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_safe
 
-from .models import ArchiveCapture, ArchiveSource, AuthorBiography, Diptych, ProjectDescription
+from .models import ArchiveCapture, ArchiveSource, AuthorBiography, Diptych, Photograph, ProjectDescription
 
 
 LANGUAGE_FIELDS = {
@@ -54,11 +54,43 @@ def project_description(request):
 
 def detail(request, slug):
     diptych = get_object_or_404(
-        Diptych.objects.prefetch_related("excerpts__archive_source__captures"),
+        Diptych.objects.select_related("photograph").prefetch_related("excerpts__archive_source__captures"),
         slug=slug,
         is_published=True,
     )
-    return render(request, "diptychs/detail.html", {"diptych": diptych})
+    photograph = getattr(diptych, "photograph", None)
+    if photograph is not None and not _visible_photo_preview(photograph):
+        photograph = None
+    return render(request, "diptychs/detail.html", {"diptych": diptych, "photograph": photograph})
+
+
+def _visible_photo_preview(photograph):
+    """Only show a published photograph with an available web preview."""
+    if not photograph.is_published or not photograph.preview:
+        return False
+    try:
+        return photograph.preview.storage.exists(photograph.preview.name)
+    except OSError:
+        return False
+
+
+@require_safe
+def photograph_preview(request, slug):
+    photograph = get_object_or_404(
+        Photograph, diptych__slug=slug, diptych__is_published=True, is_published=True
+    )
+    if not photograph.preview:
+        raise Http404("Photograph preview unavailable")
+    try:
+        opened = photograph.preview.open("rb")
+    except OSError:
+        raise Http404("Photograph preview unavailable") from None
+    response = FileResponse(opened, content_type="image/webp")
+    # Recheck publication on each request; unpublished or replaced photos must
+    # not continue to be served from a shared cache under the same URL.
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 def _visible_archive_or_404(request, slug):

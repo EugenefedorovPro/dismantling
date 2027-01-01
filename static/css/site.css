@@ -182,6 +182,35 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
 .document-archive-links a:hover { color: var(--ink); }
 .empty-document { color: var(--muted); }
 
+.diptych-photograph {
+  width: min(100%, 25rem);
+  margin: 2.75rem 0 0;
+}
+.diptych-photograph img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 30rem;
+}
+.photograph-caption {
+  margin-top: .7rem;
+  color: #686860;
+  font-size: .8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.photograph-caption-text { margin: 0; white-space: pre-line; }
+.photograph-credit {
+  margin: .45rem 0 0;
+  font-family: "IBM Plex Sans", Arial, sans-serif;
+  font-size: .78rem;
+  line-height: 1.55;
+}
+.photograph-credit a { text-underline-offset: .2em; }
+.photograph-credit a:hover { color: var(--ink); }
+
+
 .archive-page { max-width: 52rem; padding: clamp(2rem, 5vw, 4rem) 0 5rem; }
 .archive-page h1 { font-size: clamp(1.7rem, 4vw, 2.8rem); font-weight: 400; }
 .archive-page h2 { margin-top: 3rem; font-weight: 400; }
@@ -219,6 +248,8 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
   }
   .diptych-grid { grid-template-columns: minmax(0, 1fr); gap: 3rem; }
   .documents { border-top: 1px solid var(--rule); padding-top: 2.5rem; }
+  .diptych-photograph { width: 100%; }
+  .diptych-photograph img { width: 100%; max-height: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
